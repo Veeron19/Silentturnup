@@ -1,0 +1,29 @@
+# Dependencies and generated output
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment and credentials
+.env*
+!.env.example
+
+# Local data and generated ticket previews
+*.db
+*.sqlite
+*.sqlite3
+/ticket-preview.pdf
+
+# Source copies of public media and supplied design references
+/back.png
+/back2.png
+/silent1.jpg
+/silent2.mp4
+/silent3.png
+/event.webp
+
+# Local tooling
+.vercel/
+*.log

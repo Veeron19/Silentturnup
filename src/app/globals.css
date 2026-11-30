@@ -1,0 +1,10 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+html { scroll-behavior: smooth; }
+body { @apply bg-ink text-bone font-body antialiased; }
+h1,h2,h3 { @apply font-display font-bold uppercase tracking-tight leading-[0.95]; }
+.hero-content { padding: 6rem 1.5rem 4rem; }
+.hero-title { font-size: clamp(2.8rem, 9vw, 8rem); }
+.script { @apply font-script text-flame normal-case; }
+.glass { @apply bg-white/5 backdrop-blur-md border border-white/10; }
+:focus-visible { outline: 2px solid #ff6a2b; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }

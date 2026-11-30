@@ -1,0 +1,311 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  EVENT_MANAGER
+  FINANCE_MANAGER
+  VERIFICATION_STAFF
+  CUSTOMER
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum WaveKey {
+  EARLY_BIRD
+  SECOND_WAVE
+  THIRD_WAVE
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  TEST_PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+  NEEDS_REVIEW
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  TIMEOUT
+  MANUAL_REVIEW
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+  REFUNDED
+}
+
+enum ScanResult {
+  VALID
+  ALREADY_USED
+  INVALID
+  WRONG_EVENT
+  CANCELLED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  PROCESSED
+  REJECTED
+}
+
+enum EmailType {
+  TICKETS
+  PAYMENT_PENDING
+  PAYMENT_FAILED
+  REMINDER
+  CANCELLATION
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+  scans        QRVerificationRecord[]
+  auditLogs    AuditLog[]
+  @@index([role])
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  description String
+  location    String
+  startsAt    DateTime
+  posterUrl   String?
+  bannerUrl   String?
+  videoUrl    String?
+  capacity    Int
+  status      EventStatus @default(DRAFT)
+  refPrefix   String      @default("EGN")   // used in ticket references
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  waves       TicketWave[]
+  orders      Order[]
+  tickets     Ticket[]
+  @@index([status, startsAt])
+}
+
+model TicketWave {
+  id               String   @id @default(cuid())
+  eventId          String
+  key              WaveKey
+  name             String
+  price            Int                      // whole KES
+  quantity         Int
+  opensAt          DateTime
+  closesAt         DateTime
+  maxPerCustomer   Int      @default(5)
+  promoText        String?
+  openNextOnSellout Boolean @default(true)  // next wave opens early if this sells out
+  rolloverUnsold   Boolean  @default(false) // unsold tickets move to next wave
+  rolledOver       Boolean  @default(false) // set once unsold tickets have moved to the next wave
+  event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  inventory TicketInventory?
+  orders    Order[]
+  tickets   Ticket[]
+  @@unique([eventId, key])
+  @@index([eventId, opensAt, closesAt])
+}
+
+model TicketInventory {
+  waveId   String @id
+  total    Int
+  reserved Int    @default(0)
+  sold     Int    @default(0)
+  wave TicketWave @relation(fields: [waveId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  orderNumber    String      @unique
+  eventId        String
+  waveId         String
+  userId         String?                     // null = guest checkout
+  buyerName      String
+  buyerEmail     String
+  buyerPhone     String
+  quantity       Int
+  unitPrice      Int
+  totalAmount    Int                         // always unitPrice * quantity
+  status         OrderStatus @default(PENDING)
+  reservedUntil  DateTime
+  idempotencyKey String      @unique
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  event    Event      @relation(fields: [eventId], references: [id])
+  wave     TicketWave @relation(fields: [waveId], references: [id])
+  user     User?      @relation(fields: [userId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+  emails   EmailNotification[]
+  refunds  Refund[]
+  @@index([status, reservedUntil])
+  @@index([buyerEmail])
+  @@index([eventId, status])
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  attendeeName String
+  order  Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ticket Ticket?
+  @@index([orderId])
+}
+
+model Ticket {
+  id          String       @id @default(cuid())
+  reference   String       @unique            // e.g. EGN-EB-2026-7K3QX9
+  qrTokenHash String       @unique            // sha256 of random 128-bit token
+  orderItemId String       @unique
+  eventId     String
+  waveId      String
+  holderName  String
+  status      TicketStatus @default(VALID)
+  usedAt      DateTime?
+  usedById    String?
+  issuedAt    DateTime     @default(now())
+  orderItem OrderItem  @relation(fields: [orderItemId], references: [id])
+  event     Event      @relation(fields: [eventId], references: [id])
+  wave      TicketWave @relation(fields: [waveId], references: [id])
+  scans     QRVerificationRecord[]
+  @@index([eventId, status])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String
+  phone             String
+  amount            Int
+  status            PaymentStatus @default(INITIATED)
+  merchantRequestId String?       @unique
+  checkoutRequestId String?       @unique
+  mpesaReceipt      String?       @unique     // blocks reuse of one receipt
+  resultCode        Int?
+  resultDesc        String?
+  verifiedViaQuery  Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  order     Order @relation(fields: [orderId], references: [id])
+  callbacks PaymentCallback[]
+  refunds   Refund[]
+  @@index([status, createdAt])
+}
+
+model PaymentCallback {
+  id                String   @id @default(cuid())
+  paymentId         String?
+  checkoutRequestId String?
+  payload           Json
+  payloadHash       String   @unique          // dedupes replayed callbacks
+  sourceIp          String?
+  processed         Boolean  @default(false)
+  outcome           String?
+  receivedAt        DateTime @default(now())
+  payment Payment? @relation(fields: [paymentId], references: [id])
+  @@index([checkoutRequestId])
+}
+
+model QRVerificationRecord {
+  id        String     @id @default(cuid())
+  ticketId  String?
+  tokenHash String
+  result    ScanResult
+  scannerId String?
+  eventId   String?
+  createdAt DateTime   @default(now())
+  ticket  Ticket? @relation(fields: [ticketId], references: [id])
+  scanner User?   @relation(fields: [scannerId], references: [id])
+  @@index([eventId, createdAt])
+}
+
+model EmailNotification {
+  id        String      @id @default(cuid())
+  orderId   String?
+  to        String
+  type      EmailType
+  status    EmailStatus @default(QUEUED)
+  providerId String?
+  error     String?
+  createdAt DateTime    @default(now())
+  sentAt    DateTime?
+  order Order? @relation(fields: [orderId], references: [id])
+  @@unique([orderId, type])                   // ticket email sent once per order
+}
+
+model Refund {
+  id         String       @id @default(cuid())
+  orderId    String
+  paymentId  String?
+  amount     Int
+  reason     String
+  status     RefundStatus @default(REQUESTED)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+  order   Order    @relation(fields: [orderId], references: [id])
+  payment Payment? @relation(fields: [paymentId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+  actor User? @relation(fields: [actorId], references: [id])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Testimonial {
+  id        String  @id @default(cuid())
+  name      String
+  role      String?
+  quote     String
+  photoUrl  String?
+  published Boolean @default(true)
+}

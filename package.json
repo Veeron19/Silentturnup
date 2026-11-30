@@ -1,0 +1,44 @@
+{
+  "name": "event-platform",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "test": "vitest run",
+    "db:seed": "prisma db seed"
+  },
+  "dependencies": {
+    "next": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@prisma/client": "^6.0.0",
+    "next-auth": "^5.0.0-beta",
+    "bcryptjs": "^2.4.3",
+    "zod": "^3.23.0",
+    "framer-motion": "^11.0.0",
+    "resend": "^4.0.0",
+    "qrcode": "^1.5.4",
+    "pdf-lib": "^1.17.1",
+    "cloudinary": "^2.0.0",
+    "html5-qrcode": "^2.3.8"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "prisma": "^6.0.0",
+    "tailwindcss": "^3.4.0",
+    "postcss": "^8",
+    "autoprefixer": "^10",
+    "vitest": "^2.0.0",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.19.0"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}
