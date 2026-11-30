@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { pageGuard } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/permissions";
 import { fmtDate } from "@/lib/time";
+import { AdminChangePassword } from "@/components/admin-change-password";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,7 @@ export default async function Admin() {
           {canWriteEvents && <Link href="/admin/events" className="mt-6 inline-flex text-sm text-bone underline decoration-flame underline-offset-4">Manage events <span aria-hidden className="ml-1">↗</span></Link>}
         </aside>
       </section>
+      <AdminChangePassword />
     </main>
   );
 }
