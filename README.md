@@ -72,7 +72,9 @@ Use production Daraja credentials only after completing Safaricom's go-live proc
 
 ## Scheduled maintenance
 
-`vercel.json` schedules `/api/cron/maintenance`. Configure a long random `CRON_SECRET` in the deployment environment. The endpoint requires it in the `Authorization` header.
+`vercel.json` schedules `/api/cron/maintenance` once daily at 00:00 UTC, which is compatible with Vercel Hobby. Configure a long random `CRON_SECRET` in the deployment environment. The endpoint requires it in the `Authorization` header.
+
+Reservation correctness does not depend on the scheduled job: expired holds are also released when a new checkout is started, and wave rollovers are evaluated then. The daily job handles background cleanup and rollovers when there is no checkout activity.
 
 ## Project layout
 
